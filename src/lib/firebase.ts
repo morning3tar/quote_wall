@@ -1,6 +1,6 @@
 // Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
+import { getApps, initializeApp } from "firebase/app";
+import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
 // TODO: Add SDKs for Firebase products that you want to use
 // https://firebase.google.com/docs/web/setup#available-libraries
 
@@ -17,5 +17,12 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-const app = initializeApp(firebaseConfig);
+const useEmulator = process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_QUOTE_WALL_EMULATOR === '1';
+const appName = useEmulator ? 'quote-wall-demo' : '[DEFAULT]';
+const existingApp = getApps().find(app => app.name === appName);
+const app = existingApp ?? initializeApp(useEmulator ? { projectId: 'demo-quote-wall' } : firebaseConfig, appName);
 export const db = getFirestore(app);
+
+if (useEmulator && !existingApp) {
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+}

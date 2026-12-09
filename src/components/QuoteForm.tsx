@@ -82,10 +82,10 @@ export default function QuoteForm({ onQuoteAdded, onSuccessfulSubmit }: QuoteFor
               </div>
               <div className="space-y-1.5">
                 <h2 className="text-2xl font-semibold text-gray-900">
-                  Welcome to Nowruz Quotes Wall
+                  Welcome to Yalda Night Quotes Wall
                 </h2>
                 <p className="text-gray-900 font-normal">
-                  Write a message of hope, unity, or support for the people of Iran 💚🤍❤️
+                  Share a message of hope and let the longest night shine with love 💚🤍❤️
                 </p>
               </div>
               <div className="space-y-2">

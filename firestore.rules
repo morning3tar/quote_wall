@@ -1,0 +1,18 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /quotes/{quoteId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['full_name', 'quote', 'created_at'])
+        && request.resource.data.full_name is string
+        && request.resource.data.full_name.size() > 0
+        && request.resource.data.full_name.size() <= 100
+        && request.resource.data.quote is string
+        && request.resource.data.quote.size() > 0
+        && request.resource.data.quote.size() <= 500
+        && request.resource.data.created_at == request.time;
+      // Quotes can only be deleted by the server, not by a client SDK.
+    }
+  }
+}

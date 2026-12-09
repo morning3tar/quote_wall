@@ -73,8 +73,8 @@ export default function QuoteWall({ onQuotesLoaded, onQuoteSelected }: QuoteWall
       // Set up real-time listener
       const unsubscribe = onSnapshot(q, (snapshot) => {
         const quotesData = snapshot.docs.map(doc => ({
-          id: doc.id,
           ...doc.data(),
+          id: doc.id,
           created_at: doc.data().created_at
         })) as Quote[];
 
@@ -199,4 +199,4 @@ export default function QuoteWall({ onQuotesLoaded, onQuoteSelected }: QuoteWall
       </div>
     </motion.div>
   );
-} 
+}

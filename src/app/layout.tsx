@@ -5,7 +5,7 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "ISU Nowruz Quotes Wall",
+  title: "ISU Yalda Quotes Wall",
   description: "Share your quotes and see them appear on the wall in real-time!",
 };
 

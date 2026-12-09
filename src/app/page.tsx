@@ -156,11 +156,11 @@ export default function Home() {
   const [quotesCount, setQuotesCount] = useState(0);
   const [backgroundQuotes, setBackgroundQuotes] = useState<Quote[]>([]);
   const [isMobile, setIsMobile] = useState(false);
-  const [currentPage, setCurrentPage] = useState(0);
-  const [rotationTimer, setRotationTimer] = useState<NodeJS.Timeout | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [presentationMode, setPresentationMode] = useState(false);
-  const [currentQuoteIndex, setCurrentQuoteIndex] = useState(0);
+  const [presentationQuoteId, setPresentationQuoteId] = useState<string | null>(null);
+  const currentQuoteIndex = Math.max(0, backgroundQuotes.findIndex(quote => quote.id === presentationQuoteId));
+  const presentationQuote = backgroundQuotes[currentQuoteIndex];
 
   // Effect to fetch initial quote count and set up real-time listener
   useEffect(() => {
@@ -171,13 +171,14 @@ export default function Home() {
     
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const quotes = snapshot.docs.map(doc => ({
-        id: doc.id,
         ...doc.data(),
+        id: doc.id,
         created_at: doc.data().created_at
       })) as Quote[];
       
       setBackgroundQuotes(quotes);
       setQuotesCount(quotes.length);
+      if (quotes.length === 0) setPresentationMode(false);
       setIsLoading(false);
     }, (error) => {
       console.error('Error fetching quotes:', error);
@@ -204,81 +205,26 @@ export default function Home() {
     return () => window.removeEventListener('resize', checkMobile);
   }, [presentationMode]);
 
-  // Effect to rotate through quotes periodically
-  useEffect(() => {
-    const displayQuotesPerPage = isMobile ? 12 : 24;
-    
-    const q = query(
-      collection(db, 'quotes'),
-      orderBy('created_at', 'desc')
-    );
-    
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const quotes = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data(),
-        created_at: doc.data().created_at
-      })) as Quote[];
-      
-      setBackgroundQuotes(quotes);
-      
-      // Clear existing timer
-      if (rotationTimer) {
-        clearTimeout(rotationTimer);
-      }
-      
-      // Set new timer for rotation
-      const totalPages = Math.ceil(quotes.length / displayQuotesPerPage);
-      const timer = setTimeout(() => {
-        setCurrentPage(current => (current + 1) % totalPages);
-      }, 30000); // Rotate every 30 seconds
-      
-      setRotationTimer(timer);
-    });
-
-    return () => {
-      if (rotationTimer) {
-        clearTimeout(rotationTimer);
-      }
-      unsubscribe();
-    };
-  }, [isMobile, currentPage, rotationTimer]);
-
-  useEffect(() => {
-    const rotationInterval = setInterval(() => {
-      setCurrentPage((prevIndex) => (prevIndex + 1) % backgroundQuotes.length);
-    }, 5000);
-
-    setRotationTimer(rotationInterval);
-
-    return () => {
-      if (rotationInterval) {
-        clearInterval(rotationInterval);
-      }
-    };
-  }, [backgroundQuotes.length]);
-
   // Keyboard navigation for presentation mode
   useEffect(() => {
     if (!presentationMode || backgroundQuotes.length === 0) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') {
-        setCurrentQuoteIndex((prev) => 
-          prev > 0 ? prev - 1 : backgroundQuotes.length - 1
-        );
-      } else if (e.key === 'ArrowRight') {
-        setCurrentQuoteIndex((prev) => 
-          prev < backgroundQuotes.length - 1 ? prev + 1 : 0
-        );
-      } else if (e.key === 'Escape') {
+      if (e.key === 'Escape') {
         setPresentationMode(false);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const direction = e.key === 'ArrowLeft' ? -1 : 1;
+        setPresentationQuoteId((selectedId) => {
+          const index = Math.max(0, backgroundQuotes.findIndex(quote => quote.id === selectedId));
+          const nextIndex = (index + direction + backgroundQuotes.length) % backgroundQuotes.length;
+          return backgroundQuotes[nextIndex].id;
+        });
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [presentationMode, backgroundQuotes.length]);
+  }, [presentationMode, backgroundQuotes]);
 
   return (
     <main 
@@ -426,10 +372,9 @@ export default function Home() {
                 <QuoteWall 
                   onQuotesLoaded={setQuotesCount} 
                   onQuoteSelected={(quote) => {
-                    const idx = backgroundQuotes.findIndex(q => q.id === quote.id);
-                    if (idx >= 0) {
-                      setCurrentQuoteIndex(idx);
-                      setPresentationMode(!isMobile);
+                    if (!isMobile && backgroundQuotes.some(q => q.id === quote.id)) {
+                      setPresentationQuoteId(quote.id);
+                      setPresentationMode(true);
                     }
                   }} 
                 />
@@ -443,8 +388,10 @@ export default function Home() {
                 {!isMobile && (
                   <motion.button
                     onClick={() => {
-                      setPresentationMode(true);
-                      setCurrentQuoteIndex(0);
+                      if (backgroundQuotes[0]) {
+                        setPresentationQuoteId(backgroundQuotes[0].id);
+                        setPresentationMode(true);
+                      }
                     }}
                     whileTap={{ scale: 0.98 }}
                     className="absolute top-7 right-4 px-3 md:px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-xs md:text-sm font-medium transition-all duration-200 flex items-center gap-1.5 md:gap-2 shadow-sm hover:shadow-md z-20"
@@ -472,7 +419,7 @@ export default function Home() {
 
       {/* Presentation Mode - Full Screen (Desktop only) */}
       <AnimatePresence>
-        {presentationMode && !isMobile && backgroundQuotes.length > 0 && (
+        {presentationMode && !isMobile && presentationQuote && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -514,7 +461,7 @@ export default function Home() {
 
             {/* Quote Display */}
             <motion.div
-              key={currentQuoteIndex}
+              key={presentationQuote.id}
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
@@ -526,21 +473,21 @@ export default function Home() {
                 <div className="text-center flex-1 flex flex-col justify-center overflow-y-auto custom-scrollbar pr-2">
                   <p
                     className="text-white text-xl sm:text-2xl md:text-4xl lg:text-5xl xl:text-6xl font-medium leading-relaxed mb-4 sm:mb-6 md:mb-8 lg:mb-12 px-2"
-                    dir={isRTL(backgroundQuotes[currentQuoteIndex].quote) ? 'rtl' : 'ltr'}
+                    dir={isRTL(presentationQuote.quote) ? 'rtl' : 'ltr'}
                     style={{
-                      textAlign: isRTL(backgroundQuotes[currentQuoteIndex].quote) ? 'right' : 'left',
-                      direction: isRTL(backgroundQuotes[currentQuoteIndex].quote) ? 'rtl' : 'ltr',
+                      textAlign: isRTL(presentationQuote.quote) ? 'right' : 'left',
+                      direction: isRTL(presentationQuote.quote) ? 'rtl' : 'ltr',
                       textShadow: '0 4px 12px rgba(0, 0, 0, 0.5)',
                     }}
                   >
-                    {backgroundQuotes[currentQuoteIndex].quote}
+                    {presentationQuote.quote}
                   </p>
                   <p
                     className="text-white/90 text-base sm:text-lg md:text-xl lg:text-2xl xl:text-3xl italic font-medium mt-4 sm:mt-6 flex-shrink-0"
-                    dir={isRTL(backgroundQuotes[currentQuoteIndex].full_name) ? 'rtl' : 'ltr'}
+                    dir={isRTL(presentationQuote.full_name) ? 'rtl' : 'ltr'}
                     style={{
-                      textAlign: isRTL(backgroundQuotes[currentQuoteIndex].full_name) ? 'right' : 'left',
-                      direction: isRTL(backgroundQuotes[currentQuoteIndex].full_name) ? 'rtl' : 'ltr',
+                      textAlign: isRTL(presentationQuote.full_name) ? 'right' : 'left',
+                      direction: isRTL(presentationQuote.full_name) ? 'rtl' : 'ltr',
                       textShadow: '0 2px 8px rgba(0, 0, 0, 0.5)',
                     }}
                   >
@@ -548,7 +495,7 @@ export default function Home() {
                       <svg className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ opacity: 0.9 }}>
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                       </svg>
-                      {backgroundQuotes[currentQuoteIndex].full_name}
+                      {presentationQuote.full_name}
                     </span>
                   </p>
                 </div>

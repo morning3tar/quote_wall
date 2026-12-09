@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "firebase": "^11.4.0",
+    "firebase-admin": "^13.10.0",
     "framer-motion": "^12.4.7",
     "next": "^16.0.10",
     "qrcode.react": "^4.2.0",
